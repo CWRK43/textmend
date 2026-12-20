@@ -1,0 +1,19 @@
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Local tooling (the app itself has no build step or dependencies)
+node_modules/
+coverage/
+*.log
+_site/
+
+# Secrets must never be committed (the app itself needs none)
+.env
+.env.*
+!.env.example
+*.key
+*.pem
