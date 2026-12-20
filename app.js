@@ -159,7 +159,7 @@ function stripTokenPunct(token) {
    than reading it as-is. Unknown vocabulary => no claim. */
 function detectReversedLine(line) {
   var text = String(line || '').trim();
-  var result = { likely: false, score: 0, forwardHits: 0, reversedHits: 0, reason: '' };
+  var result = { likely: false, score: 0, forwardHits: 0, reversedHits: 0, reason: '', reasonKeys: [] };
   if (!text || !/[\u0600-\u06FF]/.test(text)) return result;
 
   var tokens = text.split(/\s+/).map(stripTokenPunct).filter(Boolean);
@@ -175,11 +175,13 @@ function detectReversedLine(line) {
 
   var score = result.reversedHits - result.forwardHits;
   var reasons = [];
-  if (/^[.،؛؟!]/.test(text)) { score += 1; reasons.push('sentence punctuation at line start'); }
-  if (result.reversedHits > 0) reasons.push('reversed words match common Persian');
+  var reasonKeys = [];
+  if (/^[.،؛؟!]/.test(text)) { score += 1; reasons.push('sentence punctuation at line start'); reasonKeys.push('reasonPunctAtStart'); }
+  if (result.reversedHits > 0) { reasons.push('reversed words match common Persian'); reasonKeys.push('reasonReversedWords'); }
   result.score = score;
   result.likely = result.reversedHits > result.forwardHits && score >= 1;
   result.reason = result.likely ? reasons.join('; ') : '';
+  result.reasonKeys = result.likely ? reasonKeys : [];
   return result;
 }
 
@@ -478,7 +480,7 @@ function detectMode(text) {
   var arabic = (value.match(/[\u0620-\u064A\u066E-\u06D5\u06FA-\u06FC\u06FF]/g) || []).length;
   var latin = (value.match(/[A-Za-z]/g) || []).length;
   if (!arabic && !latin) {
-    return { mode: 'normalize', confidence: 'low', reason: 'No letters yet; normalization is the safe default.' };
+    return { mode: 'normalize', confidence: 'low', reason: 'No letters yet; normalization is the safe default.', reasonKey: 'reasonNoLetters' };
   }
 
   if (arabic >= latin) {
@@ -486,7 +488,8 @@ function detectMode(text) {
     var likely = lines.filter(function (l) { return detectReversedLine(l).likely; }).length;
     if (likely > 0) {
       return { mode: 'reversed', confidence: 'high',
-        reason: likely + ' line(s) read as character-reversed Persian, typical of PDF copy-paste.' };
+        reason: likely + ' line(s) read as character-reversed Persian, typical of PDF copy-paste.',
+        reasonKey: 'reasonReversedLines', reasonParams: { count: likely } };
     }
     // English typed on a Persian layout (hello -> اثممخ): converting
     // back yields recognizable English, or the text is dense in
@@ -498,14 +501,17 @@ function detectMode(text) {
     var rare = (value.match(/[ضصثقفغعهخحظطذ]/g) || []).length;
     if (known === 0 && enHits >= 1 && enHits / Math.max(converted.length, 1) >= 0.5) {
       return { mode: 'keyboard-fa-en', confidence: 'high',
-        reason: 'Converting from a Persian keyboard layout yields recognizable English words.' };
+        reason: 'Converting from a Persian keyboard layout yields recognizable English words.',
+        reasonKey: 'reasonKeyboardFaEn' };
     }
     if (tokens.length >= 2 && known === 0 && arabic >= 8 && rare / arabic >= 0.5) {
       return { mode: 'keyboard-fa-en', confidence: 'medium',
-        reason: 'Arabic-script text dense in letters that are rare in Persian words — possibly English typed on a Persian keyboard.' };
+        reason: 'Arabic-script text dense in letters that are rare in Persian words — possibly English typed on a Persian keyboard.',
+        reasonKey: 'reasonKeyboardFaEnRare' };
     }
     return { mode: 'normalize', confidence: 'high',
-      reason: 'Arabic-script text that reads in the right direction; normalization is the likely fix.' };
+      reason: 'Arabic-script text that reads in the right direction; normalization is the likely fix.',
+      reasonKey: 'reasonNormalize' };
   }
 
   var words = value.toLowerCase().match(/[a-z]+/g) || [];
@@ -515,20 +521,23 @@ function detectMode(text) {
 
   if (words.length && dictHits / words.length >= 0.3) {
     return { mode: 'finglish', confidence: 'high',
-      reason: 'Several words match common Finglish spellings.' };
+      reason: 'Several words match common Finglish spellings.', reasonKey: 'reasonFinglishDict' };
   }
   // Plain English is not broken text: do not suggest converting it.
   var englishHits = words.filter(function (w) { return COMMON_EN_WORDS[w]; }).length;
   if (words.length && englishHits / words.length >= 0.5) {
     return { mode: 'normalize', confidence: 'medium',
-      reason: 'This looks like ordinary English; normalization leaves it essentially unchanged.' };
+      reason: 'This looks like ordinary English; normalization leaves it essentially unchanged.',
+      reasonKey: 'reasonPlainEnglish' };
   }
   if (layoutPunct || (words.length && vowelless / words.length >= 0.5)) {
     return { mode: 'keyboard-en-fa', confidence: 'high',
-      reason: 'Latin text with few vowels / layout punctuation looks like Persian typed on an English keyboard.' };
+      reason: 'Latin text with few vowels / layout punctuation looks like Persian typed on an English keyboard.',
+      reasonKey: 'reasonKeyboardEnFa' };
   }
   return { mode: 'finglish', confidence: 'medium',
-    reason: 'Pronounceable Latin text; Finglish conversion is the likely fix.' };
+    reason: 'Pronounceable Latin text; Finglish conversion is the likely fix.',
+    reasonKey: 'reasonFinglishLikely' };
 }
 
 /* ------------------------------------------------------------------ */
@@ -578,9 +587,21 @@ function applyPersonalDictionary(text, entries) {
    invisible direction-spoofing characters into repaired output. */
 var DICTIONARY_FORBIDDEN = /[\u0000-\u0008\u000A-\u001F\u007F\u202A-\u202E\u2066-\u2069\uFEFF]/;
 
+function dictionaryError(code, params, message) {
+  var err = new Error(message);
+  err.code = code;       // STRINGS key, so the UI can localize it
+  err.params = params || {};
+  return err;
+}
+
 function validateDictionaryImport(data) {
-  if (!Array.isArray(data)) throw new Error('Expected a JSON array of {from, to} entries.');
-  if (data.length > 500) throw new Error('Too many entries (maximum 500).');
+  if (!Array.isArray(data)) {
+    throw dictionaryError('dictExpectedArray', {},
+      'Expected a JSON array of {from, to} entries.');
+  }
+  if (data.length > 500) {
+    throw dictionaryError('dictTooMany', {}, 'Too many entries (maximum 500).');
+  }
   var byKey = {};
   var order = [];
   data.forEach(function (entry, i) {
@@ -589,7 +610,8 @@ function validateDictionaryImport(data) {
         entry.to.length > 200 ||
         DICTIONARY_FORBIDDEN.test(entry.from) ||
         DICTIONARY_FORBIDDEN.test(entry.to)) {
-      throw new Error('Entry ' + (i + 1) + ' is not a valid {from, to} pair.');
+      throw dictionaryError('dictInvalidEntry', { index: i + 1 },
+        'Entry ' + (i + 1) + ' is not a valid {from, to} pair.');
     }
     // Tabs / NBSP in a phrase are normalized to plain spaces so the
     // entry can actually match repaired text.
@@ -743,6 +765,336 @@ function countText(text) {
   };
 }
 
+/* ------------------------------------------------------------------ */
+/* Interface language (English / Persian)                             */
+/* The repair logic above is language-independent; only the UI text  */
+/* below changes. Persian strings keep Latin script only for the     */
+/* product name and inherent terms (RTL, Finglish, ZWNJ, JSON, PDF,  */
+/* OCR, PWA, MIT, .txt) plus sample input data (e.g. tehran).        */
+/* ------------------------------------------------------------------ */
+
+var STRINGS = {
+  en: {
+    pageTitle: 'TextMend — repair broken RTL, keyboard-layout, and Finglish text',
+    metaDescription: 'Offline, private repair of broken RTL copy-paste, wrong-keyboard-layout text, and Finglish (Persian in Latin letters), with a diff view and personal dictionary.',
+    tagline: 'Repair broken RTL, keyboard-layout & Finglish text — offline.',
+    languageLabel: 'Interface language',
+    installApp: 'Install app',
+    limitsStrong: 'Honest limits:',
+    limitsBody: 'TextMend is rule-based, not magic. It fixes common, mechanical damage (reversed PDF lines, Arabic/Persian letter variants, missing ZWNJ, wrong keyboard layout) and converts Finglish approximately — short vowels and ambiguous spellings mean some words will be wrong.',
+    limitsReview: 'Always review the output before using it.',
+    limitsPrivacy: 'Everything runs on your device; your text is never uploaded or stored.',
+    modeHeading: '1 · Choose a repair mode',
+    modeLegend: 'Repair mode',
+    modeNormalize: 'Normalize',
+    modeNormalizeDesc: 'Arabic-script cleanup: ی/ک/ه, ZWNJ, punctuation, digits',
+    modeReversed: 'Reversed RTL lines',
+    modeReversedDesc: 'Character-reversed lines from PDF/OCR copy-paste',
+    modeKeyboardEnFa: 'English keyboard → Persian',
+    modeKeyboardFaEn: 'Persian keyboard → English',
+    modeFinglish: 'Finglish → Persian',
+    approximateParen: '(approximate)',
+    modeLabelNormalize: 'Normalize Arabic-script text',
+    modeLabelReversed: 'Fix reversed RTL lines',
+    modeLabelKeyboardEnFa: 'English keyboard → Persian',
+    modeLabelKeyboardFaEn: 'Persian keyboard → English',
+    modeLabelFinglish: 'Finglish → Persian',
+    useSuggestedMode: 'Use suggested mode',
+    suggested: 'Suggested: {mode} — {reason}',
+    reasonNoLetters: 'No letters yet; normalization is the safe default.',
+    reasonReversedLines: '{count} line(s) read as character-reversed Persian, typical of PDF copy-paste.',
+    reasonKeyboardFaEn: 'Converting from a Persian keyboard layout yields recognizable English words.',
+    reasonKeyboardFaEnRare: 'Arabic-script text dense in letters that are rare in Persian words — possibly English typed on a Persian keyboard.',
+    reasonNormalize: 'Arabic-script text that reads in the right direction; normalization is the likely fix.',
+    reasonFinglishDict: 'Several words match common Finglish spellings.',
+    reasonPlainEnglish: 'This looks like ordinary English; normalization leaves it essentially unchanged.',
+    reasonKeyboardEnFa: 'Latin text with few vowels / layout punctuation looks like Persian typed on an English keyboard.',
+    reasonFinglishLikely: 'Pronounceable Latin text; Finglish conversion is the likely fix.',
+    reasonPunctAtStart: 'sentence punctuation at line start',
+    reasonReversedWords: 'reversed words match common Persian',
+    ioHeading: '2 · Paste, repair, review',
+    inputLabel: 'Input',
+    inputPlaceholder: 'Paste broken text here… e.g. sghl nkdh  ·  ایند مالس  ·  salam chetori',
+    outputLabel: 'Output',
+    outputEditable: '(editable — fix anything the rules got wrong)',
+    outputPlaceholder: 'Repaired text appears here.',
+    counts: '{characters} characters · {words} words · {lines} lines',
+    reversedHeading: 'Lines to reverse',
+    reversedHint: 'Detection is heuristic. Tick or untick individual lines, or reverse them all.',
+    reverseAll: 'Reverse all lines',
+    reverseLikely: 'Only likely-reversed lines',
+    likelyReversed: 'likely reversed',
+    notDetected: 'not detected',
+    reversedEmptyHint: 'Paste text above; each line can then be reversed individually, or use “Reverse all lines”.',
+    repair: 'Repair',
+    copyOutput: 'Copy output',
+    downloadTxt: 'Download .txt',
+    outputToInput: 'Output → input',
+    trySample: 'Try a sample',
+    clear: 'Clear',
+    diffHeading: 'What changed',
+    diffAriaLabel: 'Word-level diff between input and output',
+    diffAddedLegend: 'added / replacement',
+    diffRemovedLegend: 'removed / replaced',
+    diffEmpty: 'Changes will be highlighted here.',
+    diffNoChanges: 'No changes.',
+    diffSummary: '{count} changed segment(s), added + removed{coarse}.',
+    diffCoarse: ' (very large changed region: coarse diff)',
+    diffRemovedTitle: 'Removed / replaced',
+    diffAddedTitle: 'Added / replacement',
+    optionsHeading: '3 · Options',
+    letterTarget: 'Letter target',
+    targetPersian: 'Persian (ی ک ه)',
+    targetArabic: 'Arabic (ي ك)',
+    targetKeep: 'Keep letters as-is',
+    digitsLabel: 'Digits',
+    digitsKeep: 'Keep as-is',
+    digitsLatin: 'Latin (123)',
+    digitsPersian: 'Persian (۱۲۳)',
+    digitsArabic: 'Arabic (١٢٣)',
+    optTatweel: 'Remove tatweel (ـ)',
+    optDiacritics: 'Remove diacritics (ً ُ ِ ّ)',
+    optZwnj: 'Fix ZWNJ spacing (می‌، ها، تر…)',
+    optPunctuation: 'Fix punctuation spacing',
+    optCollapseSpaces: 'Collapse extra spaces',
+    optCollapseNewlines: 'Collapse extra blank lines',
+    optNormalizeAfter: 'Also normalize after other modes (applies the options above)',
+    optOnlyLikely: 'Reversed mode: only likely lines (auto)',
+    optLive: 'Repair live as I type',
+    optionsHint: 'Letter, digit, ZWNJ and punctuation options apply in Normalize mode, and after the other Persian-output modes when “Also normalize” is on. The two collapse options apply in every mode. Settings are saved on this device only. Your text is not saved.',
+    dictHeading: '4 · Personal dictionary',
+    dictHint: 'Whole-word replacements applied after repair — handy for names and words the Finglish rules keep getting wrong. Stored only in this browser.',
+    dictReplace: 'Replace',
+    dictFromPlaceholder: 'e.g. tehran',
+    dictWith: 'With',
+    dictToPlaceholder: 'تهران',
+    dictAdd: 'Add entry',
+    dictEmpty: 'No entries yet.',
+    dictExport: 'Export JSON',
+    dictImport: 'Import JSON',
+    dictClear: 'Clear dictionary',
+    dictRemove: 'Remove',
+    dictRemoveAria: 'Remove dictionary entry {from}',
+    installHeading: 'Install & offline use',
+    installHintDefault: 'TextMend is an installable PWA. If no install button appears, use your browser menu (“Install app” / “Add to Home Screen”). After the first load it works fully offline — no account, no tracking, no external requests.',
+    installHintReady: 'Install TextMend for offline, app-like use.',
+    installHintDeclined: 'No install button now — you can still install later from your browser menu (“Install app” / “Add to Home Screen”). After the first load TextMend works fully offline.',
+    installHintInstalled: 'Installed. TextMend now works fully offline.',
+    installHintUnavailable: 'Offline/install needs a secure context (https:// or localhost) in a browser with service-worker support. The repair tools above still work in this tab.',
+    footerText: 'TextMend · MIT License · Rule-based repair — review output before use. Finglish conversion is approximate.',
+    offlineUnavailable: 'Offline shell unavailable here',
+    offlinePreparing: 'Preparing offline use…',
+    offlineLoaded: 'Offline · app already loaded',
+    onlineWorksOffline: 'Online · works offline too',
+    offlineFullyFunctional: 'Offline · fully functional',
+    saveFailed: ' (Warning: this browser refused local storage, so it will not survive a reload.)',
+    repairedStatus: 'Repaired with mode: {mode}. Review before use.',
+    sampleLoaded: 'Sample loaded for {mode}.',
+    nothingToCopy: 'Nothing to copy yet.',
+    copied: 'Output copied to clipboard.',
+    copyFailed: 'Copy failed; select the output and copy manually.',
+    nothingToDownload: 'Nothing to download yet.',
+    downloaded: 'Downloaded textmend-output.txt.',
+    cleared: 'Cleared. Nothing was stored.',
+    nothingToMove: 'Nothing to move yet.',
+    movedToInput: 'Output moved to input for another pass.',
+    dictRemoved: 'Dictionary entry removed.',
+    dictEntryNotAdded: 'Entry not added: {error} (from: 1–100 characters, to: up to 200, no control characters).',
+    dictFull: 'Dictionary is full (500 entries).',
+    dictSaved: 'Dictionary entry saved on this device only.',
+    dictExported: 'Dictionary exported as JSON.',
+    importTooLarge: 'Import failed: file is larger than 1 MB.',
+    importReplaceConfirm: 'Importing replaces your current dictionary ({count} entries). Continue?',
+    importCancelled: 'Import cancelled; dictionary unchanged.',
+    importedEntries: 'Imported {count} dictionary entries.',
+    importFailed: 'Import failed: {error}',
+    importReadFailed: 'Import failed: the file could not be read.',
+    dictAlreadyEmpty: 'Dictionary is already empty.',
+    dictClearConfirm: 'Clear all {count} dictionary entries from this device?',
+    dictCleared: 'Dictionary cleared from this device.',
+    dictExpectedArray: 'Expected a JSON array of {from, to} entries.',
+    dictTooMany: 'Too many entries (maximum 500).',
+    dictInvalidEntry: 'Entry {index} is not a valid {from, to} pair.'
+  },
+  fa: {
+    pageTitle: 'TextMend — ترمیم متن خراب RTL، چیدمان صفحه‌کلید و Finglish',
+    metaDescription: 'ترمیم آفلاین و خصوصی متن خراب راست‌به‌چپِ کپی‌شده، متن تایپ‌شده با چیدمان اشتباه صفحه‌کلید و Finglish (فارسی با حروف لاتین)، همراه با نمایش تغییرات و واژه‌نامهٔ شخصی.',
+    tagline: 'ترمیم متن خراب RTL، چیدمان صفحه‌کلید و Finglish — آفلاین.',
+    languageLabel: 'زبان رابط کاربری',
+    installApp: 'نصب برنامه',
+    limitsStrong: 'محدودیت‌های صادقانه:',
+    limitsBody: 'TextMend قاعده‌محور است، نه جادو. خرابی‌های رایج و مکانیکی را اصلاح می‌کند (خط‌های وارونهٔ PDF، گونه‌های عربی/فارسی حروف، ZWNJ گمشده، چیدمان اشتباه صفحه‌کلید) و Finglish را به‌صورت تقریبی تبدیل می‌کند — مصوت‌های کوتاه و املاهای مبهم یعنی بعضی واژه‌ها اشتباه خواهند شد.',
+    limitsReview: 'پیش از استفاده، همیشه خروجی را بازبینی کنید.',
+    limitsPrivacy: 'همه‌چیز روی دستگاه شما اجرا می‌شود؛ متن شما هرگز بارگذاری یا ذخیره نمی‌شود.',
+    modeHeading: '۱ · حالت ترمیم را انتخاب کنید',
+    modeLegend: 'حالت ترمیم',
+    modeNormalize: 'بهنجارسازی',
+    modeNormalizeDesc: 'پاک‌سازی متن با خط عربی: ی/ک/ه، ZWNJ، نشانه‌گذاری، ارقام',
+    modeReversed: 'خط‌های وارونهٔ RTL',
+    modeReversedDesc: 'خط‌های نویسه‌وارونه از کپی‌پیست PDF/OCR',
+    modeKeyboardEnFa: 'صفحه‌کلید انگلیسی ← فارسی',
+    modeKeyboardFaEn: 'صفحه‌کلید فارسی ← انگلیسی',
+    modeFinglish: 'Finglish ← فارسی',
+    approximateParen: '(تقریبی)',
+    modeLabelNormalize: 'بهنجارسازی متن با خط عربی',
+    modeLabelReversed: 'اصلاح خط‌های وارونهٔ RTL',
+    modeLabelKeyboardEnFa: 'صفحه‌کلید انگلیسی ← فارسی',
+    modeLabelKeyboardFaEn: 'صفحه‌کلید فارسی ← انگلیسی',
+    modeLabelFinglish: 'Finglish ← فارسی',
+    useSuggestedMode: 'استفاده از حالت پیشنهادی',
+    suggested: 'پیشنهاد: {mode} — {reason}',
+    reasonNoLetters: 'هنوز حرفی نیست؛ بهنجارسازی پیش‌فرض امن است.',
+    reasonReversedLines: '{count} خط به‌صورت فارسیِ نویسه‌وارونه خوانده می‌شود؛ نشانهٔ معمول کپی‌پیست از PDF.',
+    reasonKeyboardFaEn: 'تبدیل از چیدمان صفحه‌کلید فارسی، واژه‌های انگلیسیِ قابل‌شناسایی می‌دهد.',
+    reasonKeyboardFaEnRare: 'متن با خط عربی و پر از حرف‌هایی که در واژه‌های فارسی کم‌کاربردند — شاید انگلیسیِ تایپ‌شده با صفحه‌کلید فارسی باشد.',
+    reasonNormalize: 'متن با خط عربی که در جهت درست خوانده می‌شود؛ بهنجارسازی احتمالاً اصلاح درست است.',
+    reasonFinglishDict: 'چند واژه با املاهای رایج Finglish جور درمی‌آیند.',
+    reasonPlainEnglish: 'به نظر انگلیسیِ معمولی می‌آید؛ بهنجارسازی آن را عملاً دست‌نخورده می‌گذارد.',
+    reasonKeyboardEnFa: 'متن لاتین با مصوت کم / نشانه‌های چیدمان، شبیه فارسیِ تایپ‌شده با صفحه‌کلید انگلیسی است.',
+    reasonFinglishLikely: 'متن لاتینِ قابل‌تلفظ است؛ تبدیل Finglish احتمالاً اصلاح درست است.',
+    reasonPunctAtStart: 'نشانهٔ جمله در ابتدای خط',
+    reasonReversedWords: 'واژه‌های وارونه با فارسی رایج جورند',
+    ioHeading: '۲ · بچسبانید، ترمیم کنید، بازبینی کنید',
+    inputLabel: 'ورودی',
+    inputPlaceholder: 'متن خراب را اینجا بچسبانید… مثلاً ایند مالس',
+    outputLabel: 'خروجی',
+    outputEditable: '(قابل ویرایش — هرچه را قاعده‌ها اشتباه کرده‌اند اصلاح کنید)',
+    outputPlaceholder: 'متن ترمیم‌شده اینجا ظاهر می‌شود.',
+    counts: '{characters} نویسه · {words} واژه · {lines} خط',
+    reversedHeading: 'خط‌هایی که باید وارونه شوند',
+    reversedHint: 'تشخیص، اکتشافی است. خط‌ها را تک‌تک انتخاب یا لغو کنید، یا همه را وارونه کنید.',
+    reverseAll: 'وارونه‌کردن همهٔ خط‌ها',
+    reverseLikely: 'فقط خط‌های احتمالاً وارونه',
+    likelyReversed: 'احتمالاً وارونه',
+    notDetected: 'تشخیص داده نشد',
+    reversedEmptyHint: 'متن را بالا بچسبانید؛ بعد هر خط را می‌توان جداگانه وارونه کرد، یا از «وارونه‌کردن همهٔ خط‌ها» استفاده کنید.',
+    repair: 'ترمیم',
+    copyOutput: 'کپی خروجی',
+    downloadTxt: 'دانلود ‎.txt',
+    outputToInput: 'خروجی ← ورودی',
+    trySample: 'امتحان یک نمونه',
+    clear: 'پاک‌کردن',
+    diffHeading: 'چه چیزی تغییر کرد',
+    diffAriaLabel: 'تفاوت واژه‌به‌واژهٔ ورودی و خروجی',
+    diffAddedLegend: 'افزوده‌شده / جایگزین',
+    diffRemovedLegend: 'حذف‌شده / جایگزین‌شده',
+    diffEmpty: 'تغییرات اینجا برجسته می‌شوند.',
+    diffNoChanges: 'تغییری نیست.',
+    diffSummary: '{count} بخش تغییرکرده، افزوده + حذف‌شده{coarse}.',
+    diffCoarse: ' (ناحیهٔ تغییر بسیار بزرگ است: تفاوت درشت)',
+    diffRemovedTitle: 'حذف‌شده / جایگزین‌شده',
+    diffAddedTitle: 'افزوده‌شده / جایگزین',
+    optionsHeading: '۳ · گزینه‌ها',
+    letterTarget: 'حروف مقصد',
+    targetPersian: 'فارسی (ی ک ه)',
+    targetArabic: 'عربی (ي ك)',
+    targetKeep: 'حروف همان‌طور بمانند',
+    digitsLabel: 'ارقام',
+    digitsKeep: 'همان‌طور بمانند',
+    digitsLatin: 'لاتین (123)',
+    digitsPersian: 'فارسی (۱۲۳)',
+    digitsArabic: 'عربی (١٢٣)',
+    optTatweel: 'حذف کشیدگی (ـ)',
+    optDiacritics: 'حذف اعراب (ً ُ ِ ّ)',
+    optZwnj: 'اصلاح فاصلهٔ ZWNJ (می‌، ها، تر…)',
+    optPunctuation: 'اصلاح فاصلهٔ نشانه‌گذاری',
+    optCollapseSpaces: 'فشرده‌کردن فاصله‌های اضافه',
+    optCollapseNewlines: 'فشرده‌کردن خط‌های خالی اضافه',
+    optNormalizeAfter: 'پس از حالت‌های دیگر هم بهنجارسازی کن (گزینه‌های بالا را اعمال می‌کند)',
+    optOnlyLikely: 'حالت وارونه: فقط خط‌های محتمل (خودکار)',
+    optLive: 'هنگام تایپ، زنده ترمیم کن',
+    optionsHint: 'گزینه‌های حروف، ارقام، ZWNJ و نشانه‌گذاری در حالت بهنجارسازی اعمال می‌شوند و پس از حالت‌های دیگرِ فارسی‌خروجی هم، وقتی «پس از حالت‌های دیگر هم بهنجارسازی کن» روشن باشد. دو گزینهٔ فشرده‌سازی در همهٔ حالت‌ها اعمال می‌شوند. تنظیمات فقط روی همین دستگاه ذخیره می‌شوند. متن شما ذخیره نمی‌شود.',
+    dictHeading: '۴ · واژه‌نامهٔ شخصی',
+    dictHint: 'جایگزینی‌های واژهٔ کامل که پس از ترمیم اعمال می‌شوند — برای نام‌ها و واژه‌هایی که قاعده‌های Finglish مدام اشتباه می‌کنند مفید است. فقط در همین مرورگر ذخیره می‌شود.',
+    dictReplace: 'جایگزین کن',
+    dictFromPlaceholder: 'مثلاً tehran',
+    dictWith: 'با',
+    dictToPlaceholder: 'تهران',
+    dictAdd: 'افزودن مدخل',
+    dictEmpty: 'هنوز مدخلی نیست.',
+    dictExport: 'برون‌بری JSON',
+    dictImport: 'درون‌بری JSON',
+    dictClear: 'پاک‌کردن واژه‌نامه',
+    dictRemove: 'حذف',
+    dictRemoveAria: 'حذف مدخل واژه‌نامه {from}',
+    installHeading: 'نصب و استفادهٔ آفلاین',
+    installHintDefault: 'TextMend یک PWA قابل نصب است. اگر دکمهٔ نصب ظاهر نشد، از منوی مرورگرتان استفاده کنید («نصب برنامه» / «افزودن به صفحهٔ اصلی»). پس از نخستین بارگذاری کاملاً آفلاین کار می‌کند — بدون حساب کاربری، بدون ردیابی، بدون درخواست خارجی.',
+    installHintReady: 'TextMend را برای استفادهٔ آفلاین و برنامه‌مانند نصب کنید.',
+    installHintDeclined: 'الآن دکمهٔ نصب نیست — بعداً هم می‌توانید از منوی مرورگر نصب کنید («نصب برنامه» / «افزودن به صفحهٔ اصلی»). پس از نخستین بارگذاری، TextMend کاملاً آفلاین کار می‌کند.',
+    installHintInstalled: 'نصب شد. TextMend حالا کاملاً آفلاین کار می‌کند.',
+    installHintUnavailable: 'آفلاین/نصب به زمینهٔ امن (https:// یا localhost) در مرورگری با پشتیبانی از سرویس‌ورکر نیاز دارد. ابزارهای ترمیم بالا در همین برگه همچنان کار می‌کنند.',
+    footerText: 'TextMend · مجوز MIT · ترمیم قاعده‌محور — پیش از استفاده خروجی را بازبینی کنید. تبدیل Finglish تقریبی است.',
+    offlineUnavailable: 'پوستهٔ آفلاین اینجا در دسترس نیست',
+    offlinePreparing: 'در حال آماده‌سازی استفادهٔ آفلاین…',
+    offlineLoaded: 'آفلاین · برنامه از قبل بارگذاری شده است',
+    onlineWorksOffline: 'آنلاین · آفلاین هم کار می‌کند',
+    offlineFullyFunctional: 'آفلاین · کاملاً کارآمد',
+    saveFailed: ' (هشدار: این مرورگر ذخیره‌سازی محلی را رد کرد، پس پس از بارگذاری دوباره باقی نمی‌ماند.)',
+    repairedStatus: 'با این حالت ترمیم شد: {mode}. پیش از استفاده بازبینی کنید.',
+    sampleLoaded: 'نمونه برای {mode} بارگذاری شد.',
+    nothingToCopy: 'هنوز چیزی برای کپی نیست.',
+    copied: 'خروجی در حافظهٔ موقت کپی شد.',
+    copyFailed: 'کپی ناموفق بود؛ خروجی را انتخاب و دستی کپی کنید.',
+    nothingToDownload: 'هنوز چیزی برای دانلود نیست.',
+    downloaded: 'textmend-output.txt دانلود شد.',
+    cleared: 'پاک شد. چیزی ذخیره نشده بود.',
+    nothingToMove: 'هنوز چیزی برای جابه‌جایی نیست.',
+    movedToInput: 'خروجی برای یک گذر دیگر به ورودی منتقل شد.',
+    dictRemoved: 'مدخل واژه‌نامه حذف شد.',
+    dictEntryNotAdded: 'مدخل افزوده نشد: {error} (مبدأ: ۱ تا ۱۰۰ نویسه، مقصد: تا ۲۰۰ نویسه، بدون نویسهٔ کنترلی).',
+    dictFull: 'واژه‌نامه پر است (۵۰۰ مدخل).',
+    dictSaved: 'مدخل واژه‌نامه فقط روی همین دستگاه ذخیره شد.',
+    dictExported: 'واژه‌نامه به‌صورت JSON برون‌بری شد.',
+    importTooLarge: 'درون‌بری ناموفق بود: حجم فایل از ۱ مگابایت بیشتر است.',
+    importReplaceConfirm: 'درون‌بری، واژه‌نامهٔ فعلی شما را جایگزین می‌کند ({count} مدخل). ادامه می‌دهید؟',
+    importCancelled: 'درون‌بری لغو شد؛ واژه‌نامه دست‌نخورده ماند.',
+    importedEntries: '{count} مدخل واژه‌نامه درون‌بری شد.',
+    importFailed: 'درون‌بری ناموفق بود: {error}',
+    importReadFailed: 'درون‌بری ناموفق بود: فایل خوانده نشد.',
+    dictAlreadyEmpty: 'واژه‌نامه از قبل خالی است.',
+    dictClearConfirm: 'هر {count} مدخل واژه‌نامه از این دستگاه پاک شود؟',
+    dictCleared: 'واژه‌نامه از این دستگاه پاک شد.',
+    dictExpectedArray: 'آرایهٔ JSON از مدخل‌های {from, to} انتظار می‌رفت.',
+    dictTooMany: 'مدخل‌ها بیش از حدند (حداکثر ۵۰۰).',
+    dictInvalidEntry: 'مدخل {index} یک جفت معتبر {from, to} نیست.'
+  }
+};
+
+/* Display numbers follow the interface language: Persian digits in
+   fa, Latin digits in en. This only affects labels/counts, never the
+   converted text itself. */
+function formatDisplayNumber(value, lang) {
+  var num = Number(value);
+  if (!isFinite(num)) return String(value);
+  try {
+    return new Intl.NumberFormat(lang === 'fa' ? 'fa-IR' : 'en-US').format(num);
+  } catch (err) {
+    if (lang !== 'fa') return String(num);
+    return String(num).replace(/[0-9]/g, function (d) {
+      return PERSIAN_DIGITS[Number(d)];
+    });
+  }
+}
+
+function translate(lang, key, params) {
+  var table = STRINGS[lang] || STRINGS.en;
+  var text = table[key] != null ? table[key] : (STRINGS.en[key] || key);
+  if (!params) return text;
+  return text.replace(/\{(\w+)\}/g, function (match, name) {
+    if (!(name in params)) return match;
+    var value = params[name];
+    return typeof value === 'number'
+      ? formatDisplayNumber(value, lang) : String(value);
+  });
+}
+
+/* Saved choice wins; otherwise a Persian browser language starts in
+   Persian and everything else in English. */
+function detectInitialLanguage(saved, navigatorLanguage) {
+  if (saved === 'fa' || saved === 'en') return saved;
+  return /^fa($|[-_])/i.test(String(navigatorLanguage || '')) ? 'fa' : 'en';
+}
+
 var TextMend = {
   ZWNJ: ZWNJ,
   MODES: MODES,
@@ -766,7 +1118,11 @@ var TextMend = {
   salvageDictionaryEntries: salvageDictionaryEntries,
   repair: repair,
   diffWords: diffWords,
-  countText: countText
+  countText: countText,
+  STRINGS: STRINGS,
+  translate: translate,
+  formatDisplayNumber: formatDisplayNumber,
+  detectInitialLanguage: detectInitialLanguage
 };
 
 if (typeof module !== 'undefined' && module.exports) {
@@ -781,6 +1137,9 @@ if (typeof document !== 'undefined') {
   (function initUi() {
     var SETTINGS_KEY = 'textmend.settings.v1';
     var DICTIONARY_KEY = 'textmend.dictionary.v1';
+    // The interface language lives under its own key, so switching
+    // language can never disturb saved settings or the dictionary.
+    var LANGUAGE_KEY = 'textmend.language.v1';
 
     var SAMPLES = {
       'normalize': 'سلام دنيا ! من مي خواهم كتاب ها را بخوانم . اين كتاب بزرگ تر است و قيمت آن 123 تومان است .',
@@ -789,12 +1148,12 @@ if (typeof document !== 'undefined') {
       'keyboard-fa-en': 'اثممخ',
       'finglish': 'salam chetori? man emruz khane miram va ketabha ro mikhunam'
     };
-    var MODE_LABELS = {
-      'normalize': 'Normalize Arabic-script text',
-      'reversed': 'Fix reversed RTL lines',
-      'keyboard-en-fa': 'English keyboard → Persian',
-      'keyboard-fa-en': 'Persian keyboard → English',
-      'finglish': 'Finglish → Persian'
+    var MODE_LABEL_KEYS = {
+      'normalize': 'modeLabelNormalize',
+      'reversed': 'modeLabelReversed',
+      'keyboard-en-fa': 'modeLabelKeyboardEnFa',
+      'keyboard-fa-en': 'modeLabelKeyboardFaEn',
+      'finglish': 'modeLabelFinglish'
     };
 
     function $(id) { return document.getElementById(id); }
@@ -813,6 +1172,11 @@ if (typeof document !== 'undefined') {
     };
 
     var state = {
+      lang: 'en',
+      installHintKey: 'installHintDefault',
+      statusKey: null,
+      statusParams: null,
+      statusSaveFailed: false,
       mode: 'normalize',
       suggestedMode: null,
       selectedLines: null, // null = auto (per the only-likely option)
@@ -838,7 +1202,11 @@ if (typeof document !== 'undefined') {
     function saveDictionary() {
       return saveJson(DICTIONARY_KEY, state.dictionary);
     }
-    var SAVE_FAILED = ' (Warning: this browser refused local storage, so it will not survive a reload.)';
+    function t(key, params) { return translate(state.lang, key, params); }
+    function modeLabel(mode) { return t(MODE_LABEL_KEYS[mode]); }
+    function localizedError(err) {
+      return err && err.code ? t(err.code, err.params) : String(err && err.message || err);
+    }
 
     function currentOptions() {
       return {
@@ -891,11 +1259,30 @@ if (typeof document !== 'undefined') {
     }
 
     /* ---------- rendering ------------------------------------------ */
-    function setStatus(message) { els.status.textContent = message; }
+    // Status is kept as a message key so switching language
+    // re-renders it instead of leaving the old language behind.
+    function renderStatus() {
+      els.status.textContent = state.statusKey
+        ? t(state.statusKey, state.statusParams) +
+          (state.statusSaveFailed ? t('saveFailed') : '')
+        : '';
+    }
+    function setStatus(key, params, saveFailed) {
+      state.statusKey = key;
+      state.statusParams = params || null;
+      state.statusSaveFailed = !!saveFailed;
+      renderStatus();
+    }
 
     function countsLabel(text) {
       var c = countText(text);
-      return c.characters + ' characters · ' + c.words + ' words · ' + c.lines + ' lines';
+      return t('counts', {
+        characters: c.characters, words: c.words, lines: c.lines
+      });
+    }
+    function renderCounts() {
+      els.inputCounts.textContent = countsLabel(els.input.value);
+      els.outputCounts.textContent = countsLabel(els.output.value);
     }
 
     function renderDiff() {
@@ -904,22 +1291,24 @@ if (typeof document !== 'undefined') {
       if (!els.input.value && !els.output.value) {
         var empty = document.createElement('span');
         empty.className = 'diff-empty';
-        empty.textContent = 'Changes will be highlighted here.';
+        empty.textContent = t('diffEmpty');
         els.diff.appendChild(empty);
       } else {
         result.segments.forEach(function (segment) {
           var span = document.createElement('span');
           span.className = 'diff-' + segment.type;
           span.textContent = segment.text;
-          if (segment.type === 'removed') span.title = 'Removed / replaced';
-          if (segment.type === 'added') span.title = 'Added / replacement';
+          if (segment.type === 'removed') span.title = t('diffRemovedTitle');
+          if (segment.type === 'added') span.title = t('diffAddedTitle');
           els.diff.appendChild(span);
         });
       }
       els.diffSummary.textContent = result.changeCount === 0
-        ? 'No changes.'
-        : result.changeCount + ' changed segment(s), added + removed' +
-          (result.truncated ? ' (very large changed region: coarse diff)' : '') + '.';
+        ? t('diffNoChanges')
+        : t('diffSummary', {
+            count: result.changeCount,
+            coarse: result.truncated ? t('diffCoarse') : ''
+          });
     }
 
     function renderReversedPanel() {
@@ -956,7 +1345,7 @@ if (typeof document !== 'undefined') {
         text.textContent = line;
         var badge = document.createElement('span');
         badge.className = 'badge' + (detection.likely ? ' badge-warn' : '');
-        badge.textContent = detection.likely ? 'likely reversed' : 'not detected';
+        badge.textContent = detection.likely ? t('likelyReversed') : t('notDetected');
         row.appendChild(checkbox);
         row.appendChild(text);
         row.appendChild(badge);
@@ -965,7 +1354,7 @@ if (typeof document !== 'undefined') {
       if (!any) {
         var p = document.createElement('p');
         p.className = 'hint';
-        p.textContent = 'Paste text above; each line can then be reversed individually, or use “Reverse all lines”.';
+        p.textContent = t('reversedEmptyHint');
         els.reversedLines.appendChild(p);
       }
     }
@@ -976,8 +1365,20 @@ if (typeof document !== 'undefined') {
       state.suggestedMode = detection.mode;
       if (detection.mode === state.mode) { els.suggestion.hidden = true; return; }
       els.suggestion.hidden = false;
-      els.suggestionText.textContent =
-        'Suggested: ' + MODE_LABELS[detection.mode] + ' — ' + detection.reason;
+      els.suggestionText.textContent = t('suggested', {
+        mode: modeLabel(detection.mode),
+        reason: detection.reasonKey
+          ? t(detection.reasonKey, detection.reasonParams)
+          : detection.reason
+      });
+    }
+
+    // Converted-text areas keep their own direction (by mode),
+    // independent of the interface language/direction around them.
+    function outputDirection() {
+      return state.mode === 'keyboard-fa-en' ? 'ltr'
+        : (state.mode === 'normalize' || state.mode === 'reversed')
+          ? 'auto' : 'rtl';
     }
 
     function runRepair() {
@@ -985,15 +1386,9 @@ if (typeof document !== 'undefined') {
       els.output.value = els.input.value
         ? repair(els.input.value, state.mode, currentOptions())
         : '';
-      // Direction follows the mode so punctuation lands correctly;
-      // normalize/reversed keep dir=auto for mixed text.
-      var dir = state.mode === 'keyboard-fa-en' ? 'ltr'
-        : (state.mode === 'normalize' || state.mode === 'reversed')
-          ? 'auto' : 'rtl';
-      els.output.dir = dir;
-      els.diff.dir = dir;
-      els.inputCounts.textContent = countsLabel(els.input.value);
-      els.outputCounts.textContent = countsLabel(els.output.value);
+      els.output.dir = outputDirection();
+      els.diff.dir = outputDirection();
+      renderCounts();
       renderDiff();
       renderSuggestion();
       persistSettings();
@@ -1010,14 +1405,14 @@ if (typeof document !== 'undefined') {
         var remove = document.createElement('button');
         remove.type = 'button';
         remove.className = 'btn btn-small btn-ghost';
-        remove.textContent = 'Remove';
-        remove.setAttribute('aria-label', 'Remove dictionary entry ' + entry.from);
+        remove.textContent = t('dictRemove');
+        remove.setAttribute('aria-label', t('dictRemoveAria', { from: entry.from }));
         remove.addEventListener('click', function () {
           state.dictionary.splice(index, 1);
           var saved = saveDictionary();
           renderDictionary();
           runRepair();
-          setStatus('Dictionary entry removed.' + (saved ? '' : SAVE_FAILED));
+          setStatus('dictRemoved', null, !saved);
         });
         li.appendChild(label);
         li.appendChild(remove);
@@ -1062,13 +1457,13 @@ if (typeof document !== 'undefined') {
 
     $('repair-btn').addEventListener('click', function () {
       runRepair();
-      setStatus('Repaired with mode: ' + MODE_LABELS[state.mode] + '. Review before use.');
+      setStatus('repairedStatus', { mode: modeLabel(state.mode) });
     });
     $('sample-btn').addEventListener('click', function () {
       els.input.value = SAMPLES[state.mode];
       state.selectedLines = null;
       runRepair();
-      setStatus('Sample loaded for ' + MODE_LABELS[state.mode] + '.');
+      setStatus('sampleLoaded', { mode: modeLabel(state.mode) });
     });
     els.applySuggestion.addEventListener('click', function () {
       if (!state.suggestedMode) return;
@@ -1089,14 +1484,14 @@ if (typeof document !== 'undefined') {
     });
 
     $('copy-btn').addEventListener('click', function () {
-      if (!els.output.value) { setStatus('Nothing to copy yet.'); return; }
-      function done() { setStatus('Output copied to clipboard.'); }
+      if (!els.output.value) { setStatus('nothingToCopy'); return; }
+      function done() { setStatus('copied'); }
       function fallback() {
         els.output.select();
         var ok = false;
         try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
         if (ok) done();
-        else setStatus('Copy failed; select the output and copy manually.');
+        else setStatus('copyFailed');
       }
       if (navigator.clipboard && navigator.clipboard.writeText) {
         navigator.clipboard.writeText(els.output.value).then(done, fallback);
@@ -1116,9 +1511,9 @@ if (typeof document !== 'undefined') {
     }
 
     $('download-btn').addEventListener('click', function () {
-      if (!els.output.value) { setStatus('Nothing to download yet.'); return; }
+      if (!els.output.value) { setStatus('nothingToDownload'); return; }
       download('textmend-output.txt', els.output.value, 'text/plain;charset=utf-8');
-      setStatus('Downloaded textmend-output.txt.');
+      setStatus('downloaded');
     });
     $('clear-btn').addEventListener('click', function () {
       els.input.value = '';
@@ -1126,14 +1521,14 @@ if (typeof document !== 'undefined') {
       state.selectedLines = null;
       runRepair();
       els.input.focus();
-      setStatus('Cleared. Nothing was stored.');
+      setStatus('cleared');
     });
     $('swap-btn').addEventListener('click', function () {
-      if (!els.output.value) { setStatus('Nothing to move yet.'); return; }
+      if (!els.output.value) { setStatus('nothingToMove'); return; }
       els.input.value = els.output.value;
       state.selectedLines = null;
       runRepair();
-      setStatus('Output moved to input for another pass.');
+      setStatus('movedToInput');
     });
 
     function addDictionaryEntry() {
@@ -1144,8 +1539,7 @@ if (typeof document !== 'undefined') {
         entry = validateDictionaryImport(
           [{ from: els.dictFrom.value, to: els.dictTo.value }])[0];
       } catch (err) {
-        setStatus('Entry not added: ' + err.message +
-          ' (from: 1–100 characters, to: up to 200, no control characters).');
+        setStatus('dictEntryNotAdded', { error: localizedError(err) });
         els.dictFrom.focus();
         return;
       }
@@ -1153,7 +1547,7 @@ if (typeof document !== 'undefined') {
         return e.from.toLowerCase() === entry.from.toLowerCase();
       });
       if (!existing && state.dictionary.length >= 500) {
-        setStatus('Dictionary is full (500 entries).');
+        setStatus('dictFull');
         return;
       }
       state.dictionary = state.dictionary.filter(function (e) {
@@ -1165,8 +1559,7 @@ if (typeof document !== 'undefined') {
       els.dictTo.value = '';
       renderDictionary();
       runRepair();
-      setStatus('Dictionary entry saved on this device only.' +
-        (saved ? '' : SAVE_FAILED));
+      setStatus('dictSaved', null, !saved);
       els.dictFrom.focus();
     }
     $('dict-add-btn').addEventListener('click', addDictionaryEntry);
@@ -1178,7 +1571,7 @@ if (typeof document !== 'undefined') {
     $('dict-export-btn').addEventListener('click', function () {
       download('textmend-dictionary.json',
         JSON.stringify(state.dictionary, null, 2), 'application/json');
-      setStatus('Dictionary exported as JSON.');
+      setStatus('dictExported');
     });
     $('dict-import-btn').addEventListener('click', function () { els.importFile.click(); });
     els.importFile.addEventListener('change', function () {
@@ -1188,14 +1581,14 @@ if (typeof document !== 'undefined') {
       // A valid dictionary (500 short entries) is well under 1 MB;
       // refuse anything larger instead of parsing it into memory.
       if (file.size > 1048576) {
-        setStatus('Import failed: file is larger than 1 MB.');
+        setStatus('importTooLarge');
         finish();
         return;
       }
       if (state.dictionary.length &&
-          !window.confirm('Importing replaces your current dictionary (' +
-            state.dictionary.length + ' entries). Continue?')) {
-        setStatus('Import cancelled; dictionary unchanged.');
+          !window.confirm(t('importReplaceConfirm',
+            { count: state.dictionary.length }))) {
+        setStatus('importCancelled');
         finish();
         return;
       }
@@ -1211,30 +1604,29 @@ if (typeof document !== 'undefined') {
           var saved = saveDictionary();
           renderDictionary();
           runRepair();
-          setStatus('Imported ' + state.dictionary.length +
-            ' dictionary entries.' + (saved ? '' : SAVE_FAILED));
+          setStatus('importedEntries',
+            { count: state.dictionary.length }, !saved);
         } catch (err) {
-          setStatus('Import failed: ' + err.message);
+          setStatus('importFailed', { error: localizedError(err) });
         }
         finish();
       }, function () {
-        setStatus('Import failed: the file could not be read.');
+        setStatus('importReadFailed');
         finish();
       });
     });
     $('dict-clear-btn').addEventListener('click', function () {
       if (!state.dictionary.length) {
-        setStatus('Dictionary is already empty.');
+        setStatus('dictAlreadyEmpty');
         return;
       }
-      if (!window.confirm('Clear all ' + state.dictionary.length +
-          ' dictionary entries from this device?')) return;
+      if (!window.confirm(t('dictClearConfirm',
+          { count: state.dictionary.length }))) return;
       state.dictionary = [];
       var saved = saveDictionary();
       renderDictionary();
       runRepair();
-      setStatus('Dictionary cleared from this device.' +
-        (saved ? '' : SAVE_FAILED));
+      setStatus('dictCleared', null, !saved);
     });
 
     /* ---------- install + offline ----------------------------------- */
@@ -1242,7 +1634,8 @@ if (typeof document !== 'undefined') {
       event.preventDefault();
       state.deferredInstall = event;
       els.installBtn.hidden = false;
-      els.installHint.textContent = 'Install TextMend for offline, app-like use.';
+      state.installHintKey = 'installHintReady';
+      els.installHint.textContent = t(state.installHintKey);
     });
     els.installBtn.addEventListener('click', function () {
       if (!state.deferredInstall) return;
@@ -1251,27 +1644,26 @@ if (typeof document !== 'undefined') {
         state.deferredInstall = null;
         els.installBtn.hidden = true;
         if (!choice || choice.outcome !== 'accepted') {
-          els.installHint.textContent =
-            'No install button now — you can still install later from ' +
-            'your browser menu (“Install app” / “Add to Home Screen”). ' +
-            'After the first load TextMend works fully offline.';
+          state.installHintKey = 'installHintDeclined';
+          els.installHint.textContent = t(state.installHintKey);
         }
       });
     });
     window.addEventListener('appinstalled', function () {
       els.installBtn.hidden = true;
-      els.installHint.textContent = 'Installed. TextMend now works fully offline.';
+      state.installHintKey = 'installHintInstalled';
+      els.installHint.textContent = t(state.installHintKey);
     });
 
     function renderOnline() {
       if (state.offlineUnavailable) {
-        els.offlineBadge.textContent = 'Offline shell unavailable here';
+        els.offlineBadge.textContent = t('offlineUnavailable');
       } else if (!state.offlineReady) {
         els.offlineBadge.textContent = navigator.onLine
-          ? 'Preparing offline use…' : 'Offline · app already loaded';
+          ? t('offlinePreparing') : t('offlineLoaded');
       } else {
         els.offlineBadge.textContent = navigator.onLine
-          ? 'Online · works offline too' : 'Offline · fully functional';
+          ? t('onlineWorksOffline') : t('offlineFullyFunctional');
       }
     }
     window.addEventListener('online', renderOnline);
@@ -1288,24 +1680,73 @@ if (typeof document !== 'undefined') {
         renderOnline();
       }).catch(function () {
         state.offlineUnavailable = true;
-        els.installHint.textContent =
-          'Offline/install needs a secure context (https:// or ' +
-          'localhost) in a browser with service-worker support. ' +
-          'The repair tools above still work in this tab.';
+        state.installHintKey = 'installHintUnavailable';
+        els.installHint.textContent = t(state.installHintKey);
         renderOnline();
       });
     } else {
       state.offlineUnavailable = true;
     }
 
+    /* ---------- interface language ----------------------------------- */
+    // Static text is swapped via data-i18n attributes (textContent
+    // only, never innerHTML); dynamic regions re-render from state.
+    // The user's input/output text and dictionary are not touched,
+    // and converted-text areas keep their mode-based direction.
+    function applyLanguage() {
+      document.documentElement.lang = state.lang;
+      document.documentElement.dir = state.lang === 'fa' ? 'rtl' : 'ltr';
+      document.title = t('pageTitle');
+      var meta = document.querySelector('meta[name="description"]');
+      if (meta) meta.setAttribute('content', t('metaDescription'));
+      document.querySelectorAll('[data-i18n]').forEach(function (el) {
+        el.textContent = t(el.getAttribute('data-i18n'));
+      });
+      document.querySelectorAll('[data-i18n-placeholder]').forEach(function (el) {
+        el.setAttribute('placeholder',
+          t(el.getAttribute('data-i18n-placeholder')));
+      });
+      document.querySelectorAll('[data-i18n-aria-label]').forEach(function (el) {
+        el.setAttribute('aria-label',
+          t(el.getAttribute('data-i18n-aria-label')));
+      });
+      $('lang-en').setAttribute('aria-pressed',
+        state.lang === 'en' ? 'true' : 'false');
+      $('lang-fa').setAttribute('aria-pressed',
+        state.lang === 'fa' ? 'true' : 'false');
+      els.installHint.textContent = t(state.installHintKey);
+      els.output.dir = outputDirection();
+      els.diff.dir = outputDirection();
+      renderCounts();
+      renderDiff();
+      renderSuggestion();
+      renderReversedPanel();
+      renderDictionary();
+      renderStatus();
+      renderOnline();
+    }
+
+    function setLanguage(lang) {
+      if (lang !== 'en' && lang !== 'fa') return;
+      state.lang = lang;
+      try { window.localStorage.setItem(LANGUAGE_KEY, lang); }
+      catch (err) { /* private mode / quota: language just won't persist */ }
+      applyLanguage();
+    }
+    $('lang-en').addEventListener('click', function () { setLanguage('en'); });
+    $('lang-fa').addEventListener('click', function () { setLanguage('fa'); });
+
     /* ---------- boot ------------------------------------------------- */
+    var savedLanguage = null;
+    try { savedLanguage = window.localStorage.getItem(LANGUAGE_KEY); }
+    catch (err) { savedLanguage = null; }
+    state.lang = detectInitialLanguage(savedLanguage, navigator.language);
     restoreSettings();
     document.querySelectorAll('input[name="mode"]').forEach(function (radio) {
       radio.checked = radio.value === state.mode;
     });
     state.dictionary = salvageDictionaryEntries(loadJson(DICTIONARY_KEY, []));
-    renderDictionary();
-    renderOnline();
+    applyLanguage();
     runRepair();
   })();
 }

@@ -72,6 +72,34 @@ body {
 .brand p { margin: 0.1rem 0 0; color: var(--muted); font-size: 0.92rem; }
 .header-actions { display: flex; gap: 0.6rem; align-items: center; flex-wrap: wrap; }
 
+/* Interface-language switch (EN / فارسی): the active side is filled.
+   Logical layout only, so it mirrors correctly in RTL. */
+.lang-switch {
+  display: inline-flex;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+.lang-btn {
+  appearance: none;
+  border: 0;
+  background: var(--surface);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.3rem 0.8rem;
+  min-height: 2.75rem;
+  cursor: pointer;
+}
+.lang-btn[aria-pressed="true"] {
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 650;
+}
+
+/* Persian interface text reads better with a little more leading. */
+html[lang="fa"] body { line-height: 1.8; }
+
 main { padding-block: 1rem 0.5rem; display: grid; gap: 1rem; }
 
 .card {

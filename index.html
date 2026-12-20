@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" dir="ltr">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -28,169 +28,168 @@
         <img src="icon.svg" alt="" width="44" height="44">
         <div>
           <h1>TextMend</h1>
-          <p>Repair broken RTL, keyboard-layout &amp; Finglish text — offline.</p>
+          <p data-i18n="tagline">Repair broken RTL, keyboard-layout &amp; Finglish text — offline.</p>
         </div>
       </div>
       <div class="header-actions">
+        <div class="lang-switch" role="group" data-i18n-aria-label="languageLabel" aria-label="Interface language">
+          <button id="lang-en" type="button" class="lang-btn" lang="en" aria-pressed="true">EN</button>
+          <button id="lang-fa" type="button" class="lang-btn" lang="fa" aria-pressed="false">فارسی</button>
+        </div>
         <span id="offline-badge" class="badge">Preparing offline use…</span>
-        <button id="install-btn" type="button" class="btn btn-primary" hidden>Install app</button>
+        <button id="install-btn" type="button" class="btn btn-primary" data-i18n="installApp" hidden>Install app</button>
       </div>
     </div>
   </header>
 
   <main class="wrap">
     <p class="limits" role="note">
-      <strong>Honest limits:</strong> TextMend is rule-based, not magic. It fixes
-      common, mechanical damage (reversed PDF lines, Arabic/Persian letter
-      variants, missing ZWNJ, wrong keyboard layout) and converts Finglish
-      approximately — short vowels and ambiguous spellings mean some words
-      will be wrong. <strong>Always review the output before using it.</strong>
-      Everything runs on your device; your text is never uploaded or stored.
+      <strong data-i18n="limitsStrong">Honest limits:</strong>
+      <span data-i18n="limitsBody">TextMend is rule-based, not magic. It fixes common, mechanical damage (reversed PDF lines, Arabic/Persian letter variants, missing ZWNJ, wrong keyboard layout) and converts Finglish approximately — short vowels and ambiguous spellings mean some words will be wrong.</span>
+      <strong data-i18n="limitsReview">Always review the output before using it.</strong>
+      <span data-i18n="limitsPrivacy">Everything runs on your device; your text is never uploaded or stored.</span>
     </p>
 
     <section aria-labelledby="mode-heading" class="card">
-      <h2 id="mode-heading">1 · Choose a repair mode</h2>
+      <h2 id="mode-heading" data-i18n="modeHeading">1 · Choose a repair mode</h2>
       <fieldset class="mode-grid">
-        <legend class="visually-hidden">Repair mode</legend>
+        <legend class="visually-hidden" data-i18n="modeLegend">Repair mode</legend>
         <label class="mode-option">
           <input type="radio" name="mode" value="normalize" checked>
-          <span><strong>Normalize</strong><small>Arabic-script cleanup: ی/ک/ه, ZWNJ, punctuation, digits</small></span>
+          <span><strong data-i18n="modeNormalize">Normalize</strong><small data-i18n="modeNormalizeDesc">Arabic-script cleanup: ی/ک/ه, ZWNJ, punctuation, digits</small></span>
         </label>
         <label class="mode-option">
           <input type="radio" name="mode" value="reversed">
-          <span><strong>Reversed RTL lines</strong><small>Character-reversed lines from PDF/OCR copy-paste</small></span>
+          <span><strong data-i18n="modeReversed">Reversed RTL lines</strong><small data-i18n="modeReversedDesc">Character-reversed lines from PDF/OCR copy-paste</small></span>
         </label>
         <label class="mode-option">
           <input type="radio" name="mode" value="keyboard-en-fa">
-          <span><strong>English keyboard → Persian</strong><small><span dir="ltr">sghl</span> → <span dir="rtl" lang="fa">سلام</span></small></span>
+          <span><strong data-i18n="modeKeyboardEnFa">English keyboard → Persian</strong><small><span dir="ltr">sghl</span> → <span dir="rtl" lang="fa">سلام</span></small></span>
         </label>
         <label class="mode-option">
           <input type="radio" name="mode" value="keyboard-fa-en">
-          <span><strong>Persian keyboard → English</strong><small><span dir="rtl" lang="fa">اثممخ</span> → <span dir="ltr">hello</span></small></span>
+          <span><strong data-i18n="modeKeyboardFaEn">Persian keyboard → English</strong><small><span dir="rtl" lang="fa">اثممخ</span> → <span dir="ltr">hello</span></small></span>
         </label>
         <label class="mode-option">
           <input type="radio" name="mode" value="finglish">
-          <span><strong>Finglish → Persian</strong><small><span dir="ltr">salam chetori</span> → <span dir="rtl" lang="fa">سلام چطوری</span> (approximate)</small></span>
+          <span><strong data-i18n="modeFinglish">Finglish → Persian</strong><small><span dir="ltr">salam chetori</span> → <span dir="rtl" lang="fa">سلام چطوری</span> <span data-i18n="approximateParen">(approximate)</span></small></span>
         </label>
       </fieldset>
       <div id="suggestion" class="suggestion" hidden aria-live="polite">
         <p id="suggestion-text"></p>
-        <button id="apply-suggestion" type="button" class="btn btn-small">Use suggested mode</button>
+        <button id="apply-suggestion" type="button" class="btn btn-small" data-i18n="useSuggestedMode">Use suggested mode</button>
       </div>
     </section>
 
     <section aria-labelledby="io-heading" class="card">
-      <h2 id="io-heading">2 · Paste, repair, review</h2>
+      <h2 id="io-heading" data-i18n="ioHeading">2 · Paste, repair, review</h2>
       <div class="io-grid">
         <div>
-          <label for="input-text"><strong>Input</strong></label>
+          <label for="input-text"><strong data-i18n="inputLabel">Input</strong></label>
           <textarea id="input-text" rows="9" dir="auto" spellcheck="false"
+            data-i18n-placeholder="inputPlaceholder"
             placeholder="Paste broken text here… e.g. sghl nkdh  ·  ایند مالس  ·  salam chetori"></textarea>
           <p id="input-counts" class="counts">0 characters · 0 words · 0 lines</p>
         </div>
         <div>
-          <label for="output-text"><strong>Output</strong> <small>(editable — fix anything the rules got wrong)</small></label>
+          <label for="output-text"><strong data-i18n="outputLabel">Output</strong> <small data-i18n="outputEditable">(editable — fix anything the rules got wrong)</small></label>
           <textarea id="output-text" rows="9" dir="auto" spellcheck="false"
+            data-i18n-placeholder="outputPlaceholder"
             placeholder="Repaired text appears here."></textarea>
           <p id="output-counts" class="counts">0 characters · 0 words · 0 lines</p>
         </div>
       </div>
 
       <div id="reversed-panel" hidden>
-        <h3>Lines to reverse</h3>
-        <p class="hint">Detection is heuristic. Tick or untick individual lines, or reverse them all.</p>
+        <h3 data-i18n="reversedHeading">Lines to reverse</h3>
+        <p class="hint" data-i18n="reversedHint">Detection is heuristic. Tick or untick individual lines, or reverse them all.</p>
         <div id="reversed-lines" class="line-list"></div>
         <div class="button-row">
-          <button id="reverse-all-btn" type="button" class="btn btn-small">Reverse all lines</button>
-          <button id="reverse-likely-btn" type="button" class="btn btn-small">Only likely-reversed lines</button>
+          <button id="reverse-all-btn" type="button" class="btn btn-small" data-i18n="reverseAll">Reverse all lines</button>
+          <button id="reverse-likely-btn" type="button" class="btn btn-small" data-i18n="reverseLikely">Only likely-reversed lines</button>
         </div>
       </div>
 
       <div class="button-row">
-        <button id="repair-btn" type="button" class="btn btn-primary">Repair</button>
-        <button id="copy-btn" type="button" class="btn">Copy output</button>
-        <button id="download-btn" type="button" class="btn">Download .txt</button>
-        <button id="swap-btn" type="button" class="btn">Output → input</button>
-        <button id="sample-btn" type="button" class="btn">Try a sample</button>
-        <button id="clear-btn" type="button" class="btn btn-ghost">Clear</button>
+        <button id="repair-btn" type="button" class="btn btn-primary" data-i18n="repair">Repair</button>
+        <button id="copy-btn" type="button" class="btn" data-i18n="copyOutput">Copy output</button>
+        <button id="download-btn" type="button" class="btn" data-i18n="downloadTxt">Download .txt</button>
+        <button id="swap-btn" type="button" class="btn" data-i18n="outputToInput">Output → input</button>
+        <button id="sample-btn" type="button" class="btn" data-i18n="trySample">Try a sample</button>
+        <button id="clear-btn" type="button" class="btn btn-ghost" data-i18n="clear">Clear</button>
       </div>
       <p id="status" class="status" role="status" aria-live="polite"></p>
 
-      <h3>What changed</h3>
+      <h3 data-i18n="diffHeading">What changed</h3>
       <p id="diff-summary" class="hint">No changes.</p>
-      <div id="diff-view" class="diff" dir="auto" role="region" aria-label="Word-level diff between input and output"></div>
-      <p class="hint"><span class="diff-added">added / replacement</span> ·
-        <span class="diff-removed">removed / replaced</span></p>
+      <div id="diff-view" class="diff" dir="auto" role="region"
+        data-i18n-aria-label="diffAriaLabel"
+        aria-label="Word-level diff between input and output"></div>
+      <p class="hint"><span class="diff-added" data-i18n="diffAddedLegend">added / replacement</span> ·
+        <span class="diff-removed" data-i18n="diffRemovedLegend">removed / replaced</span></p>
     </section>
 
     <section aria-labelledby="options-heading" class="card">
-      <h2 id="options-heading">3 · Options</h2>
+      <h2 id="options-heading" data-i18n="optionsHeading">3 · Options</h2>
       <div class="options-grid">
-        <label>Letter target
+        <label><span data-i18n="letterTarget">Letter target</span>
           <select id="opt-target">
-            <option value="persian" selected>Persian (ی ک ه)</option>
-            <option value="arabic">Arabic (ي ك)</option>
-            <option value="keep">Keep letters as-is</option>
+            <option value="persian" selected data-i18n="targetPersian">Persian (ی ک ه)</option>
+            <option value="arabic" data-i18n="targetArabic">Arabic (ي ك)</option>
+            <option value="keep" data-i18n="targetKeep">Keep letters as-is</option>
           </select>
         </label>
-        <label>Digits
+        <label><span data-i18n="digitsLabel">Digits</span>
           <select id="opt-digits">
-            <option value="keep" selected>Keep as-is</option>
-            <option value="latin">Latin (123)</option>
-            <option value="persian">Persian (۱۲۳)</option>
-            <option value="arabic">Arabic (١٢٣)</option>
+            <option value="keep" selected data-i18n="digitsKeep">Keep as-is</option>
+            <option value="latin" data-i18n="digitsLatin">Latin (123)</option>
+            <option value="persian" data-i18n="digitsPersian">Persian (۱۲۳)</option>
+            <option value="arabic" data-i18n="digitsArabic">Arabic (١٢٣)</option>
           </select>
         </label>
-        <label class="check"><input type="checkbox" id="opt-tatweel" checked> Remove tatweel (ـ)</label>
-        <label class="check"><input type="checkbox" id="opt-diacritics"> Remove diacritics (ً ُ ِ ّ)</label>
-        <label class="check"><input type="checkbox" id="opt-zwnj" checked> Fix ZWNJ spacing (می‌، ها، تر…)</label>
-        <label class="check"><input type="checkbox" id="opt-punctuation" checked> Fix punctuation spacing</label>
-        <label class="check"><input type="checkbox" id="opt-collapse-spaces" checked> Collapse extra spaces</label>
-        <label class="check"><input type="checkbox" id="opt-collapse-newlines" checked> Collapse extra blank lines</label>
-        <label class="check"><input type="checkbox" id="opt-normalize-after" checked> Also normalize after other modes (applies the options above)</label>
-        <label class="check"><input type="checkbox" id="opt-only-likely" checked> Reversed mode: only likely lines (auto)</label>
-        <label class="check"><input type="checkbox" id="opt-live" checked> Repair live as I type</label>
+        <label class="check"><input type="checkbox" id="opt-tatweel" checked> <span data-i18n="optTatweel">Remove tatweel (ـ)</span></label>
+        <label class="check"><input type="checkbox" id="opt-diacritics"> <span data-i18n="optDiacritics">Remove diacritics (ً ُ ِ ّ)</span></label>
+        <label class="check"><input type="checkbox" id="opt-zwnj" checked> <span data-i18n="optZwnj">Fix ZWNJ spacing (می‌، ها، تر…)</span></label>
+        <label class="check"><input type="checkbox" id="opt-punctuation" checked> <span data-i18n="optPunctuation">Fix punctuation spacing</span></label>
+        <label class="check"><input type="checkbox" id="opt-collapse-spaces" checked> <span data-i18n="optCollapseSpaces">Collapse extra spaces</span></label>
+        <label class="check"><input type="checkbox" id="opt-collapse-newlines" checked> <span data-i18n="optCollapseNewlines">Collapse extra blank lines</span></label>
+        <label class="check"><input type="checkbox" id="opt-normalize-after" checked> <span data-i18n="optNormalizeAfter">Also normalize after other modes (applies the options above)</span></label>
+        <label class="check"><input type="checkbox" id="opt-only-likely" checked> <span data-i18n="optOnlyLikely">Reversed mode: only likely lines (auto)</span></label>
+        <label class="check"><input type="checkbox" id="opt-live" checked> <span data-i18n="optLive">Repair live as I type</span></label>
       </div>
-      <p class="hint">Letter, digit, ZWNJ and punctuation options apply in Normalize
-        mode, and after the other Persian-output modes when “Also normalize” is on.
-        The two collapse options apply in every mode. Settings are saved on this
-        device only. Your text is not saved.</p>
+      <p class="hint" data-i18n="optionsHint">Letter, digit, ZWNJ and punctuation options apply in Normalize mode, and after the other Persian-output modes when “Also normalize” is on. The two collapse options apply in every mode. Settings are saved on this device only. Your text is not saved.</p>
     </section>
 
     <section aria-labelledby="dict-heading" class="card">
-      <h2 id="dict-heading">4 · Personal dictionary</h2>
-      <p class="hint">Whole-word replacements applied after repair — handy for names and
-        words the Finglish rules keep getting wrong. Stored only in this browser.</p>
+      <h2 id="dict-heading" data-i18n="dictHeading">4 · Personal dictionary</h2>
+      <p class="hint" data-i18n="dictHint">Whole-word replacements applied after repair — handy for names and words the Finglish rules keep getting wrong. Stored only in this browser.</p>
       <div class="dict-form">
-        <label>Replace
-          <input id="dict-from" type="text" dir="auto" placeholder="e.g. tehran" autocomplete="off" maxlength="100">
+        <label><span data-i18n="dictReplace">Replace</span>
+          <input id="dict-from" type="text" dir="auto" data-i18n-placeholder="dictFromPlaceholder" placeholder="e.g. tehran" autocomplete="off" maxlength="100">
         </label>
-        <label>With
-          <input id="dict-to" type="text" dir="auto" placeholder="تهران" autocomplete="off" maxlength="200">
+        <label><span data-i18n="dictWith">With</span>
+          <input id="dict-to" type="text" dir="auto" data-i18n-placeholder="dictToPlaceholder" placeholder="تهران" autocomplete="off" maxlength="200">
         </label>
-        <button id="dict-add-btn" type="button" class="btn btn-primary">Add entry</button>
+        <button id="dict-add-btn" type="button" class="btn btn-primary" data-i18n="dictAdd">Add entry</button>
       </div>
-      <p id="dictionary-empty" class="hint">No entries yet.</p>
+      <p id="dictionary-empty" class="hint" data-i18n="dictEmpty">No entries yet.</p>
       <ul id="dictionary-list" class="dict-list"></ul>
       <div class="button-row">
-        <button id="dict-export-btn" type="button" class="btn btn-small">Export JSON</button>
-        <button id="dict-import-btn" type="button" class="btn btn-small">Import JSON</button>
+        <button id="dict-export-btn" type="button" class="btn btn-small" data-i18n="dictExport">Export JSON</button>
+        <button id="dict-import-btn" type="button" class="btn btn-small" data-i18n="dictImport">Import JSON</button>
         <input id="import-file" type="file" accept="application/json,.json" hidden>
-        <button id="dict-clear-btn" type="button" class="btn btn-small btn-ghost">Clear dictionary</button>
+        <button id="dict-clear-btn" type="button" class="btn btn-small btn-ghost" data-i18n="dictClear">Clear dictionary</button>
       </div>
     </section>
 
     <section aria-labelledby="install-heading" class="card">
-      <h2 id="install-heading">Install &amp; offline use</h2>
-      <p id="install-hint">TextMend is an installable PWA. If no install button appears,
-        use your browser menu (“Install app” / “Add to Home Screen”). After the first
-        load it works fully offline — no account, no tracking, no external requests.</p>
+      <h2 id="install-heading" data-i18n="installHeading">Install &amp; offline use</h2>
+      <p id="install-hint">TextMend is an installable PWA. If no install button appears, use your browser menu (“Install app” / “Add to Home Screen”). After the first load it works fully offline — no account, no tracking, no external requests.</p>
     </section>
   </main>
 
   <footer class="wrap site-footer">
-    <p>TextMend · MIT License · Rule-based repair — review output before use.
-      Finglish conversion is approximate.</p>
+    <p data-i18n="footerText">TextMend · MIT License · Rule-based repair — review output before use. Finglish conversion is approximate.</p>
   </footer>
 
   <script src="app.js" defer></script>

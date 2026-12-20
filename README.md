@@ -1,5 +1,7 @@
 # TextMend
 
+[فارسی](README.fa.md) · English
+
 Repair broken RTL text, wrong-keyboard-layout text, and Finglish —
 entirely offline, in your browser.
 
@@ -14,6 +16,15 @@ damage with transparent rules, shows you exactly what changed, and never
 sends your text anywhere.
 
 ## Features
+
+- **Bilingual interface (English / فارسی)** — switch with the EN/فارسی
+  control in the header. The page direction follows the interface
+  language (right-to-left in Persian, left-to-right in English), while
+  the input/output areas keep the direction their content needs.
+  Displayed numbers use Persian digits in the Persian interface. Your
+  choice is remembered on this device under its own storage key,
+  separate from your settings and personal dictionary; on first visit
+  a Persian browser language starts the app in Persian.
 
 - **Normalize Arabic-script text**
   - Arabic ي ك ة ى → Persian ی ک ه ی (the reverse direction converts
@@ -80,8 +91,8 @@ Always review the output — the diff view is there to make that fast.
   A restrictive Content-Security-Policy is set in the page, and all
   user text is rendered with `textContent`, never `innerHTML`.
 - Your text is processed in the page and is **never stored or uploaded**.
-- Only your settings and personal dictionary are kept, in your
-  browser's `localStorage` on your device. Export the dictionary as
+- Only your settings, personal dictionary and interface-language
+  choice are kept, in your browser's `localStorage` on your device. Export the dictionary as
   JSON if you want a backup; clear it any time from the app.
 
 ## Install
@@ -137,6 +148,7 @@ deployment → Source** to **GitHub Actions**.
 | `icon.svg`, `icon-*.png`, `apple-touch-icon.png` | App icons (any / maskable / Apple) |
 | `preview.svg` | Preview illustration for this README |
 | `tests/` | Node tests: repair logic + static PWA/security checks |
+| `README.fa.md` | Persian documentation |
 
 ## Roadmap
 

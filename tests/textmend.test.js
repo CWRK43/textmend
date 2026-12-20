@@ -443,12 +443,12 @@ test('app renders user text without innerHTML and loads nothing external', () =>
   // Text is never persisted: storage keys are settings + dictionary only.
   const storageKeys = [...app.matchAll(/'(textmend\.[a-z]+\.v1)'/g)].map((m) => m[1]);
   assert.deepEqual([...new Set(storageKeys)].sort(),
-    ['textmend.dictionary.v1', 'textmend.settings.v1']);
+    ['textmend.dictionary.v1', 'textmend.language.v1', 'textmend.settings.v1']);
 });
 
 test('no secret or personal-data patterns in the repository files', () => {
   const files = ['index.html', 'app.js', 'styles.css', 'sw.js',
-    'manifest.webmanifest', 'README.md', 'LICENSE', '.gitignore',
+    'manifest.webmanifest', 'README.md', 'README.fa.md', 'LICENSE', '.gitignore',
     '.github/workflows/pages.yml', 'tests/textmend.test.js'];
   const patterns = [
     /ghp_[A-Za-z0-9]{20,}/, /github_pat_[A-Za-z0-9_]{20,}/,
@@ -571,4 +571,171 @@ test('dictionary import in the UI is size-capped and confirm-gated', () => {
   const app = read('app.js');
   assert.ok(app.includes('file.size > 1048576'));
   assert.ok(app.includes('window.confirm'));
+});
+
+/* ---------------- bilingual interface (en / fa) ---------------- */
+
+test('translation tables have identical, non-empty keys and placeholders', () => {
+  const enKeys = Object.keys(T.STRINGS.en).sort();
+  const faKeys = Object.keys(T.STRINGS.fa).sort();
+  assert.deepEqual(faKeys, enKeys);
+  assert.ok(enKeys.length >= 100, 'expected a complete interface table');
+  const placeholders = (s) =>
+    [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
+  for (const key of enKeys) {
+    assert.ok(T.STRINGS.en[key].trim(), 'empty en string: ' + key);
+    assert.ok(T.STRINGS.fa[key].trim(), 'empty fa string: ' + key);
+    assert.deepEqual(placeholders(T.STRINGS.fa[key]),
+      placeholders(T.STRINGS.en[key]), 'placeholder mismatch: ' + key);
+  }
+});
+
+test('Persian strings carry no leftover English prose', () => {
+  // Latin script is allowed only for the product name, inherent
+  // terms, format names, URLs and sample input data.
+  const allowed = ['TextMend', 'RTL', 'Finglish', 'ZWNJ', 'JSON', 'PDF',
+    'OCR', 'PWA', 'MIT', 'txt', 'tehran', 'https', 'localhost',
+    'textmend-output'];
+  for (const [key, value] of Object.entries(T.STRINGS.fa)) {
+    let rest = value.replace(/\{[^}]*\}/g, ' ');
+    for (const token of allowed) rest = rest.split(token).join(' ');
+    assert.ok(!/[A-Za-z]/.test(rest),
+      'fa string ' + key + ' has leftover Latin: ' + value);
+  }
+});
+
+test('every data-i18n key in the HTML exists in both languages', () => {
+  const html = read('index.html');
+  const keys = [...html.matchAll(/data-i18n(?:-placeholder|-aria-label)?="([^"]+)"/g)]
+    .map((m) => m[1]);
+  assert.ok(keys.length >= 50, 'expected the static UI to be annotated');
+  for (const key of keys) {
+    assert.ok(key in T.STRINGS.en, 'missing en key ' + key);
+    assert.ok(key in T.STRINGS.fa, 'missing fa key ' + key);
+  }
+  // Clear EN / فارسی switch in the header.
+  assert.ok(html.includes('id="lang-en"') && html.includes('>EN<'));
+  assert.ok(html.includes('id="lang-fa"') && html.includes('>فارسی<'));
+  assert.ok(html.includes('aria-pressed'));
+});
+
+test('language choice uses its own key and fa is detected initially', () => {
+  const app = read('app.js');
+  assert.ok(app.includes("var LANGUAGE_KEY = 'textmend.language.v1';"));
+  assert.ok(app.includes('localStorage.setItem(LANGUAGE_KEY, lang)'));
+  assert.ok(app.includes('localStorage.getItem(LANGUAGE_KEY)'));
+  assert.ok(app.includes('detectInitialLanguage(savedLanguage, navigator.language)'));
+  // Switching language must not write settings or the dictionary.
+  const setLanguage = app.slice(app.indexOf('function setLanguage'),
+    app.indexOf("$('lang-en').addEventListener"));
+  assert.ok(!setLanguage.includes('DICTIONARY_KEY'));
+  assert.ok(!setLanguage.includes('SETTINGS_KEY'));
+  assert.equal(T.detectInitialLanguage('fa', 'en-US'), 'fa');
+  assert.equal(T.detectInitialLanguage('en', 'fa-IR'), 'en');
+  assert.equal(T.detectInitialLanguage(null, 'fa-IR'), 'fa');
+  assert.equal(T.detectInitialLanguage(null, 'fa'), 'fa');
+  assert.equal(T.detectInitialLanguage(null, 'en-US'), 'en');
+  assert.equal(T.detectInitialLanguage('junk', 'de-DE'), 'en');
+  assert.equal(T.detectInitialLanguage(null, undefined), 'en');
+});
+
+test('page direction follows the interface, text areas keep their own', () => {
+  const app = read('app.js');
+  const html = read('index.html');
+  assert.ok(app.includes("document.documentElement.lang = state.lang;"));
+  assert.ok(app.includes(
+    "document.documentElement.dir = state.lang === 'fa' ? 'rtl' : 'ltr';"));
+  // Input and dictionary fields stay dir=auto; output/diff direction
+  // still comes from the repair mode, not the interface language.
+  assert.ok(/id="input-text"[^>]*dir="auto"/.test(html));
+  assert.ok(app.includes('els.output.dir = outputDirection();'));
+  assert.ok(app.includes("state.mode === 'keyboard-fa-en' ? 'ltr'"));
+});
+
+test('display numbers are Persian in fa and Latin in en', () => {
+  assert.equal(T.formatDisplayNumber(123, 'en'), '123');
+  const fa = T.formatDisplayNumber(1234, 'fa');
+  assert.ok(/[۰-۹]/.test(fa) && !/[0-9]/.test(fa), 'fa digits: ' + fa);
+  const counts = T.translate('fa', 'counts',
+    { characters: 12, words: 3, lines: 1 });
+  assert.ok(counts.includes('۱۲') && counts.includes('نویسه'));
+  assert.ok(!/[0-9]/.test(counts), counts);
+  assert.equal(T.translate('en', 'counts',
+    { characters: 12, words: 3, lines: 1 }),
+    '12 characters · 3 words · 1 lines');
+  // Unknown language/key fall back safely instead of blanking the UI.
+  assert.equal(T.translate('xx', 'repair'), 'Repair');
+  assert.equal(T.translate('fa', 'no-such-key'), 'no-such-key');
+});
+
+test('dynamic reasons and dictionary errors localize via keys', () => {
+  const samples = [
+    '', 'سلام دنيا اين كتاب است', 'ایند مالس\n.تسا بوخ باتک نیا',
+    'sghl nkdh ]x,vd?', 'اثممخ', 'salam chetori man khubam',
+    'hello world', 'the book is good'
+  ];
+  for (const sample of samples) {
+    const detection = T.detectMode(sample);
+    assert.ok(detection.reasonKey, 'no reasonKey for ' + JSON.stringify(sample));
+    assert.ok(detection.reasonKey in T.STRINGS.en, detection.reasonKey);
+    assert.ok(detection.reasonKey in T.STRINGS.fa, detection.reasonKey);
+    const fa = T.translate('fa', detection.reasonKey, detection.reasonParams);
+    assert.ok(fa && fa !== detection.reasonKey);
+  }
+  const reversed = T.detectMode('ایند مالس\n.تسا بوخ باتک نیا');
+  assert.ok(T.translate('fa', reversed.reasonKey, reversed.reasonParams)
+    .includes('۲'), 'reversed-line count uses Persian digits');
+  for (const bad of [{}, Array(501).fill({ from: 'a', to: 'b' }),
+    [{ from: '', to: 'x' }]]) {
+    try {
+      T.validateDictionaryImport(bad);
+      assert.fail('should have thrown');
+    } catch (err) {
+      assert.ok(err.code in T.STRINGS.en, 'error code ' + err.code);
+      assert.ok(err.code in T.STRINGS.fa, 'error code ' + err.code);
+      assert.ok(T.translate('fa', err.code, err.params).length > 0);
+    }
+  }
+});
+
+test('samples stay meaningful and conversion is language-independent', () => {
+  // Sample input data is the same in both interfaces; only the
+  // surrounding labels change, and repair results never depend on it.
+  const app = read('app.js');
+  assert.ok(app.includes("'keyboard-en-fa': 'sghl nkdh ]x,vd?'"));
+  assert.ok(app.includes("'finglish': 'salam chetori?"));
+  assert.equal(T.repair('sghl nkdh', 'keyboard-en-fa', {}), 'سلام دنیا');
+  assert.equal(T.translate('fa', 'sampleLoaded', { mode: 'x' })
+    .includes('نمونه'), true);
+});
+
+test('Persian README is complete, honest and linked both ways', () => {
+  const readme = read('README.md');
+  const fa = read('README.fa.md');
+  assert.ok(readme.includes('(README.fa.md)'), 'README links the Persian one');
+  assert.ok(fa.includes('(README.md)'), 'Persian README links back');
+  assert.ok(/bilingual/i.test(readme) && readme.includes('فارسی'),
+    'English README mentions the bilingual interface');
+  for (const section of ['قابلیت‌ها', 'محدودیت‌های صادقانه', 'حریم خصوصی',
+    'نصب', 'اجرای محلی', 'مجوز']) {
+    assert.ok(fa.includes(section), 'README.fa.md missing ' + section);
+  }
+  assert.ok(fa.includes('قاعده‌محور'), 'must state it is rule-based');
+  assert.ok(fa.includes('بازبینی'), 'must tell users to review output');
+  assert.ok(fa.includes('تقریبی'), 'Finglish must be labelled approximate');
+  for (const link of [...fa.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1])) {
+    if (/^https?:/.test(link)) continue;
+    assert.ok(fs.existsSync(path.join(ROOT, link)),
+      'broken README.fa.md link ' + link);
+  }
+});
+
+test('service worker cache was bumped for the bilingual shell', () => {
+  const sw = read('sw.js');
+  const version = sw.match(/CACHE_VERSION = 'textmend-v(\d+)'/);
+  assert.ok(version && Number(version[1]) >= 3, 'cache version bumped');
+  for (const shellFile of ['index.html', 'styles.css', 'app.js']) {
+    assert.ok(sw.includes("'./" + shellFile + "'"),
+      'offline shell still caches ' + shellFile);
+  }
 });
