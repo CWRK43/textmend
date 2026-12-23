@@ -1,5 +1,8 @@
 # TextMend
 
+
+🌐 **Live:** https://cwrk43.github.io/textmend/ · **All tools & guides:** https://cwrk43.github.io/
+
 [فارسی](README.fa.md) · English
 
 Repair broken RTL text, wrong-keyboard-layout text, and Finglish —

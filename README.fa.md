@@ -1,5 +1,8 @@
 # TextMend
 
+
+🌐 **نسخهٔ زنده:** https://cwrk43.github.io/textmend/ · **همهٔ ابزارها و آموزش‌ها:** https://cwrk43.github.io/
+
 [English](README.md) · فارسی
 
 ترمیم متن خراب راست‌به‌چپ، متن تایپ‌شده با چیدمان اشتباه صفحه‌کلید و
