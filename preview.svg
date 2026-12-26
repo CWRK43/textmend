@@ -1,35 +1,27 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" role="img" aria-label="TextMend preview: broken text repaired into Persian">
-  <title>TextMend — repair broken RTL, keyboard-layout, and Finglish text</title>
+  <title>TextMend — Midnight Atelier preview</title>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0b3b38"/>
-      <stop offset="1" stop-color="#155e75"/>
+      <stop offset="0" stop-color="#0b1020"/><stop offset="1" stop-color="#1b2752"/>
+    </linearGradient>
+    <linearGradient id="amber" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ffb454"/><stop offset="1" stop-color="#ff7a59"/>
     </linearGradient>
   </defs>
   <rect width="1200" height="630" fill="url(#bg)"/>
-  <text x="70" y="105" font-family="system-ui, 'Segoe UI', Arial, sans-serif" font-size="64" font-weight="700" fill="#ffffff">TextMend</text>
-  <text x="72" y="152" font-family="system-ui, 'Segoe UI', Arial, sans-serif" font-size="27" fill="#c9e8e2">Broken RTL · wrong keyboard layout · Finglish — repaired offline</text>
-
-  <!-- before card -->
-  <rect x="70" y="205" width="480" height="330" rx="22" fill="#ffffff"/>
-  <text x="105" y="262" font-family="system-ui, 'Segoe UI', Arial, sans-serif" font-size="22" font-weight="700" fill="#b45309">BEFORE</text>
-  <text x="105" y="330" font-family="ui-monospace, Consolas, monospace" font-size="34" fill="#334155">sghl nkdh</text>
-  <text x="105" y="402" font-family="system-ui, 'Segoe UI', Arial, sans-serif" font-size="34" fill="#334155">salam chetori?</text>
-  <text x="515" y="474" text-anchor="end" direction="rtl" font-family="system-ui, 'Segoe UI', Tahoma, Arial, sans-serif" font-size="34" fill="#334155">.تسا بوخ باتک نیا</text>
-
-  <!-- arrow -->
-  <path d="M575 370h52" stroke="#f59e0b" stroke-width="14" stroke-linecap="round"/>
-  <path d="M618 342l40 28-40 28z" fill="#f59e0b"/>
-
-  <!-- after card -->
-  <rect x="680" y="205" width="450" height="330" rx="22" fill="#ffffff"/>
-  <text x="715" y="262" font-family="system-ui, 'Segoe UI', Arial, sans-serif" font-size="22" font-weight="700" fill="#0f766e">AFTER</text>
-  <rect x="838" y="288" width="257" height="58" rx="10" fill="#d7f2df"/>
-  <text x="1095" y="330" text-anchor="end" direction="rtl" font-family="system-ui, 'Segoe UI', Tahoma, Arial, sans-serif" font-size="38" fill="#14532d">سلام دنیا</text>
-  <rect x="885" y="360" width="210" height="58" rx="10" fill="#d7f2df"/>
-  <text x="1095" y="402" text-anchor="end" direction="rtl" font-family="system-ui, 'Segoe UI', Tahoma, Arial, sans-serif" font-size="38" fill="#14532d">سلام چطوری؟</text>
-  <rect x="795" y="432" width="300" height="58" rx="10" fill="#d7f2df"/>
-  <text x="1095" y="474" text-anchor="end" direction="rtl" font-family="system-ui, 'Segoe UI', Tahoma, Arial, sans-serif" font-size="38" fill="#14532d">این کتاب خوب است.</text>
-
-  <text x="70" y="585" font-family="system-ui, 'Segoe UI', Arial, sans-serif" font-size="23" fill="#c9e8e2">Diff view · personal dictionary · installable PWA · your text never leaves the device</text>
+  <circle cx="1100" cy="40" r="230" fill="#ffb454" opacity=".16"/>
+  <circle cx="60" cy="610" r="200" fill="#5ee0c0" opacity=".13"/>
+  <rect x="72" y="86" width="64" height="64" rx="18" fill="url(#amber)"/>
+  <text x="104" y="132" text-anchor="middle" font-family="system-ui,'Segoe UI',Tahoma,Arial,sans-serif" font-size="34" font-weight="800" fill="#201304">T</text>
+  <text x="72" y="238" font-family="system-ui,'Segoe UI',Tahoma,Arial,sans-serif" font-size="66" font-weight="800" letter-spacing="-1" fill="#ffffff">TextMend</text>
+  <text x="74" y="300" font-family="system-ui,'Segoe UI',Tahoma,Arial,sans-serif" font-size="34" fill="#b9c4e8">Repair broken RTL,</text>
+  <text x="74" y="348" font-family="system-ui,'Segoe UI',Tahoma,Arial,sans-serif" font-size="34" fill="#b9c4e8">keyboard &amp; Finglish text.</text>
+  <rect x="74" y="402" width="118" height="44" rx="22" fill="rgba(255,255,255,.12)"/><text x="133.0" y="431" text-anchor="middle" font-family="system-ui,'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" font-weight="700" fill="#ffffff">PWA</text>
+  <rect x="206" y="402" width="150" height="44" rx="22" fill="rgba(255,255,255,.12)"/><text x="281.0" y="431" text-anchor="middle" font-family="system-ui,'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" font-weight="700" fill="#ffffff">Offline</text>
+  <rect x="370" y="402" width="190" height="44" rx="22" fill="rgba(255,255,255,.12)"/><text x="465.0" y="431" text-anchor="middle" font-family="system-ui,'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" font-weight="700" fill="#ffffff">EN / فارسی</text>
+  <text x="74" y="522" font-family="system-ui,'Segoe UI',Tahoma,Arial,sans-serif" font-size="22" fill="#8494c0">cwrk43.github.io/textmend</text>
+  <rect x="640" y="96" width="488" height="478" rx="28" fill="#f7f5ef"/>
+  <rect x="640" y="96" width="488" height="478" rx="28" fill="none" stroke="rgba(255,255,255,.25)" stroke-width="2"/>
+  <circle cx="684" cy="140" r="8" fill="#ffb454"/><circle cx="714" cy="140" r="8" fill="#5ee0c0"/><circle cx="744" cy="140" r="8" fill="#8494c0"/>
+  <text x="680" y="228" font-family="system-ui,'Segoe UI',Tahoma,Arial,sans-serif" font-size="34" fill="#475467">sghl nkdh</text><path d="M680 268 h120" stroke="#ffb454" stroke-width="6" stroke-linecap="round"/><path d="M786 252 l20 16 l-20 16" fill="none" stroke="#ffb454" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/><text x="1088" y="330" text-anchor="end" font-family="Tahoma,system-ui,'Segoe UI',Tahoma,Arial,sans-serif" font-size="64" font-weight="700" fill="#101828">سلام دنیا</text><rect x="680" y="380" width="408" height="58" rx="16" fill="#dcfae6"/><text x="706" y="417" font-family="system-ui,'Segoe UI',Tahoma,Arial,sans-serif" font-size="22" font-weight="700" fill="#05603a">RTL · keyboard layout · Finglish</text><rect x="680" y="466" width="170" height="44" rx="22" fill="#ffb454"/><text x="765.0" y="495" text-anchor="middle" font-family="system-ui,'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" font-weight="700" fill="#201304">Diff view</text><rect x="866" y="466" width="222" height="44" rx="22" fill="#131c38"/><text x="977.0" y="495" text-anchor="middle" font-family="system-ui,'Segoe UI',Tahoma,Arial,sans-serif" font-size="20" font-weight="700" fill="#ffffff">Your dictionary</text>
 </svg>

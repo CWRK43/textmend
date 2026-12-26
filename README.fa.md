@@ -1,14 +1,19 @@
+<div align="center">
+
+<img src="preview.svg" alt="پیش‌نمایش TextMend: متن خراب ترمیم‌شده به فارسی" width="760">
+
 # TextMend
 
+**ترمیم متن خراب راست‌به‌چپ، متن تایپ‌شده با چیدمان اشتباه صفحه‌کلید و Finglish — کاملاً آفلاین، در مرورگر شما.**
 
-🌐 **نسخهٔ زنده:** https://cwrk43.github.io/textmend/ · **همهٔ ابزارها و آموزش‌ها:** https://cwrk43.github.io/
+![PWA](https://img.shields.io/badge/PWA-installable-0b1020?style=flat-square)
+![Offline](https://img.shields.io/badge/offline-after_first_load-067647?style=flat-square)
+![EN / فارسی](https://img.shields.io/badge/EN_%2F_%D9%81%D8%A7%D8%B1%D8%B3%DB%8C-bilingual-b45309?style=flat-square)
+![MIT](https://img.shields.io/badge/license-MIT-475467?style=flat-square)
 
-[English](README.md) · فارسی
+[نسخهٔ زنده](https://cwrk43.github.io/textmend/) · [همهٔ ابزارها و آموزش‌ها](https://cwrk43.github.io/) · [English](README.md)
 
-ترمیم متن خراب راست‌به‌چپ، متن تایپ‌شده با چیدمان اشتباه صفحه‌کلید و
-Finglish — کاملاً آفلاین، در مرورگر شما.
-
-![پیش‌نمایش TextMend: متن خراب در یک سو، فارسی ترمیم‌شده در سوی دیگر](preview.svg)
+</div>
 
 متن فارسی و خط عربی به شکل‌های قابل‌پیش‌بینی خراب می‌شود: PDF و OCR
 خط‌های نویسه‌وارونه تحویل می‌دهند، سندها ي/ك عربی را با ی/ک فارسی

@@ -1,14 +1,19 @@
+<div align="center">
+
+<img src="preview.svg" alt="TextMend preview: broken text repaired into Persian" width="760">
+
 # TextMend
 
+**Repair broken RTL text, wrong-keyboard-layout text, and Finglish — entirely offline, in your browser.**
 
-🌐 **Live:** https://cwrk43.github.io/textmend/ · **All tools & guides:** https://cwrk43.github.io/
+![PWA](https://img.shields.io/badge/PWA-installable-0b1020?style=flat-square)
+![Offline](https://img.shields.io/badge/offline-after_first_load-067647?style=flat-square)
+![EN / فارسی](https://img.shields.io/badge/EN_%2F_%D9%81%D8%A7%D8%B1%D8%B3%DB%8C-bilingual-b45309?style=flat-square)
+![MIT](https://img.shields.io/badge/license-MIT-475467?style=flat-square)
 
-[فارسی](README.fa.md) · English
+[Live app](https://cwrk43.github.io/textmend/) · [All tools & guides](https://cwrk43.github.io/) · [فارسی](README.fa.md)
 
-Repair broken RTL text, wrong-keyboard-layout text, and Finglish —
-entirely offline, in your browser.
-
-![TextMend preview: broken text on the left, repaired Persian on the right](preview.svg)
+</div>
 
 Persian and Arabic-script text breaks in predictable ways: PDFs and OCR
 hand you character-reversed lines, documents mix Arabic ي/ك with Persian

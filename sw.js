@@ -8,7 +8,7 @@
    All paths are relative, so the scope stays correct under a
    subpath such as /textmend/ on GitHub Pages. */
 
-var CACHE_VERSION = 'textmend-v3';
+var CACHE_VERSION = 'textmend-v4';
 var SHELL = [
   './',
   './index.html',
